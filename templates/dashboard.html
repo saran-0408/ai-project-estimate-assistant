@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · AI Project Estimation Assistant{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block page_sub %}Overview of your project estimations{% endblock %}
+{% block top_actions %}
+<a href="{{ url_for('new_project') }}" class="btn btn-gradient d-none d-sm-inline-flex"><i class="bi bi-plus-lg me-1"></i> New estimation</a>
+{% endblock %}
+{% block content %}
+<div class="row g-3 g-xl-4 mb-4">
+  {% for icon, label, value, sub, tone in [
+    ('folder2-open', 'Total projects estimated', stats.total_projects, 'saved in your workspace', 'purple'),
+    ('cash-coin', 'Average development cost', stats.avg_cost|money, 'per project', 'green'),
+    ('calendar-week', 'Average project duration', (stats.avg_duration|num) ~ ' months', 'planned schedule', 'blue'),
+    ('lightning-charge', 'Total estimated effort', (stats.total_effort|num) ~ ' PM', 'person-months', 'orange')
+  ] %}
+  <div class="col-sm-6 col-xl-3">
+    <div class="card stat-card h-100">
+      <div class="d-flex align-items-start justify-content-between">
+        <div>
+          <div class="stat-label">{{ label }}</div>
+          <div class="stat-value">{{ value }}</div>
+          <div class="stat-sub">{{ sub }}</div>
+        </div>
+        <div class="stat-icon tone-{{ tone }}"><i class="bi bi-{{ icon }}"></i></div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{% if stats.total_projects == 0 %}
+<div class="card empty-state text-center p-5">
+  <div class="icon-circle mx-auto mb-3"><i class="bi bi-rocket-takeoff"></i></div>
+  <h5 class="fw-bold">No estimations yet</h5>
+  <p class="text-muted">Create your first project estimation to see analytics here.</p>
+  <div><a href="{{ url_for('new_project') }}" class="btn btn-gradient px-4">Estimate a project</a></div>
+</div>
+{% else %}
+<div class="row g-3 g-xl-4 mb-4">
+  <div class="col-lg-8">
+    <div class="card h-100">
+      <div class="card-head">
+        <h6>Effort comparison — COCOMO vs ML</h6>
+        <span class="text-muted small">Recent projects, person-months</span>
+      </div>
+      <div class="chart-box"><canvas id="effortChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-head"><h6>Risk distribution</h6></div>
+      <div class="chart-box chart-box-sm"><canvas id="riskChart"></canvas></div>
+      <div class="d-flex justify-content-around small mt-2">
+        {% for lvl, n in stats.risk_distribution.items() %}
+        <div class="text-center"><span class="badge risk-{{ lvl|lower }}">{{ lvl }}</span><div class="fw-bold mt-1">{{ n }}</div></div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h6>Recent project estimations</h6>
+    <a href="{{ url_for('history') }}" class="small fw-semibold">View all <i class="bi bi-arrow-right"></i></a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-modern align-middle mb-0">
+      <thead><tr><th>Project</th><th>Type</th><th class="text-end">Effort</th><th class="text-end">Duration</th><th class="text-end">Cost</th><th>Risk</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for p in recent %}
+        <tr>
+          <td><div class="fw-semibold">{{ p.name }}</div><div class="small text-muted">{{ p.kloc|num(0) }} KLOC · {{ p.tech_stack }}</div></td>
+          <td><span class="type-chip">{{ p.project_type }}</span></td>
+          <td class="text-end">{{ p.final_effort|num }} PM</td>
+          <td class="text-end">{{ p.planned_months|num }} mo</td>
+          <td class="text-end">{{ p.total_cost|money }}</td>
+          <td><span class="badge risk-{{ p.risk_level|lower }}">{{ p.risk_level }}</span></td>
+          <td><span class="badge badge-soft-success"><i class="bi bi-check2-circle me-1"></i>Estimated</span></td>
+          <td class="text-end"><a href="{{ url_for('results', project_id=p.id) }}" class="btn btn-sm btn-light-purple">View</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="card mt-4 model-strip">
+  <div class="d-flex flex-wrap align-items-center gap-3">
+    <div class="icon-circle"><i class="bi bi-cpu"></i></div>
+    <div class="flex-grow-1">
+      <div class="fw-semibold">ML model on held-out test set: R² {{ '%.3f'|format(metrics.ml.r2) }}, MMRE {{ '%.1f'|format(metrics.ml.mmre * 100) }}%, PRED(25) {{ '%.0f'|format(metrics.ml.pred25 * 100) }}%</div>
+      <div class="small text-muted">
+        {% if metrics.is_synthetic %}Trained on <b>synthetic sample data</b> ({{ metrics.n_samples }} generated projects) — retrain with real project data for real-world accuracy.{% else %}Trained on {{ metrics.n_samples }} user-supplied projects.{% endif %}
+      </div>
+    </div>
+    <a href="{{ url_for('model_info') }}" class="btn btn-light-purple btn-sm">Model details</a>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script id="dashboardData" type="application/json">{{ chart|tojson }}</script>
+<script>document.addEventListener('DOMContentLoaded', () => App.renderDashboardCharts('dashboardData'));</script>
+{% endblock %}

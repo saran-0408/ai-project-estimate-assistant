@@ -1,0 +1,12 @@
+{% extends "public.html" %}
+{% block title %}{{ code }} · {{ title }}{% endblock %}
+{% block public_content %}
+<div class="container auth-wrap">
+  <div class="card auth-card text-center">
+    <div class="error-code text-gradient">{{ code }}</div>
+    <h3 class="fw-bold">{{ title }}</h3>
+    <p class="text-muted">{{ detail }}</p>
+    <a class="btn btn-gradient px-4" href="{{ url_for('dashboard') if g.user else url_for('index') }}">Go back home</a>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Project history · AI Project Estimation Assistant{% endblock %}
+{% block page_title %}Project history{% endblock %}
+{% block page_sub %}View, update, delete and export saved estimations{% endblock %}
+{% block top_actions %}
+<a href="{{ url_for('export_history') }}" class="btn btn-light-purple d-none d-sm-inline-flex"><i class="bi bi-file-earmark-excel me-1"></i> Export all</a>
+{% endblock %}
+{% block content %}
+<div class="card mb-4">
+  <form class="row g-2 align-items-end" method="get">
+    <div class="col-md-5">
+      <label class="form-label small" for="q">Search</label>
+      <div class="input-group"><span class="input-group-text"><i class="bi bi-search"></i></span>
+        <input class="form-control" id="q" name="q" value="{{ q }}" placeholder="Project name or technology"></div>
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label small" for="type">Project type</label>
+      <select class="form-select" id="type" name="type">
+        <option value="">All types</option>
+        {% for t in project_types %}<option {{ 'selected' if ptype == t }}>{{ t }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small" for="risk">Risk</label>
+      <select class="form-select" id="risk" name="risk">
+        <option value="">All</option>
+        {% for l in ['Low', 'Medium', 'High'] %}<option {{ 'selected' if risk == l }}>{{ l }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-flex gap-2">
+      <button class="btn btn-gradient flex-grow-1">Filter</button>
+      {% if q or ptype or risk %}<a class="btn btn-light" href="{{ url_for('history') }}" title="Clear filters"><i class="bi bi-x-lg"></i></a>{% endif %}
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-head"><h6>{{ projects|length }} project{{ '' if projects|length == 1 else 's' }}</h6>
+    <a href="{{ url_for('new_project') }}" class="btn btn-gradient btn-sm"><i class="bi bi-plus-lg me-1"></i>New</a></div>
+  {% if projects %}
+  <div class="table-responsive">
+    <table class="table table-modern align-middle mb-0">
+      <thead><tr>
+        <th>Project</th><th>Type</th><th>Complexity</th><th class="text-end">COCOMO</th><th class="text-end">ML</th>
+        <th class="text-end">Final</th><th class="text-end">Duration</th><th class="text-end">Cost</th><th>Risk</th><th>Updated</th><th class="text-end">Actions</th>
+      </tr></thead>
+      <tbody>
+      {% for p in projects %}
+      <tr>
+        <td><a class="fw-semibold" href="{{ url_for('results', project_id=p.id) }}">{{ p.name }}</a>
+          {% if p.is_sample %}<span class="badge badge-soft-warning">sample</span>{% endif %}
+          <div class="small text-muted">{{ p.kloc|num }} KLOC · {{ p.developer_count }} devs · {{ p.tech_stack }}</div></td>
+        <td><span class="type-chip">{{ p.project_type }}</span></td>
+        <td>{{ p.complexity }}</td>
+        <td class="text-end">{{ p.cocomo_effort|num }}</td>
+        <td class="text-end">{{ p.ml_effort|num }}</td>
+        <td class="text-end fw-semibold">{{ p.final_effort|num }} PM</td>
+        <td class="text-end">{{ p.planned_months|num }} mo</td>
+        <td class="text-end">{{ p.total_cost|money }}</td>
+        <td><span class="badge risk-{{ p.risk_level|lower }}">{{ p.risk_level }}</span></td>
+        <td class="small text-muted">{{ p.updated_at|datefmt }}</td>
+        <td class="text-end text-nowrap">
+          <a class="btn btn-sm btn-icon-soft" href="{{ url_for('results', project_id=p.id) }}" title="View"><i class="bi bi-eye"></i></a>
+          <a class="btn btn-sm btn-icon-soft" href="{{ url_for('edit_project', project_id=p.id) }}" title="Edit"><i class="bi bi-pencil"></i></a>
+          <a class="btn btn-sm btn-icon-soft" href="{{ url_for('export_project', project_id=p.id, fmt='pdf') }}" title="PDF report"><i class="bi bi-filetype-pdf"></i></a>
+          <button class="btn btn-sm btn-icon-soft text-danger" title="Delete" data-delete-url="{{ url_for('delete_project', project_id=p.id) }}" data-delete-name="{{ p.name }}" data-delete-next="{{ request.full_path }}"><i class="bi bi-trash3"></i></button>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="text-center text-muted py-5">
+    <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+    {% if q or ptype or risk %}No projects match these filters.{% else %}No saved projects yet. <a href="{{ url_for('new_project') }}">Create one</a>.{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% set editing = mode == 'edit' %}
+{% block title %}{{ 'Edit project' if editing else 'New estimation' }} · AI Project Estimation Assistant{% endblock %}
+{% block page_title %}{{ 'Edit project' if editing else 'New project estimation' }}{% endblock %}
+{% block page_sub %}{{ 'Update the inputs and re-run the estimation' if editing else 'Enter project details to calculate effort, cost, timeline and risks' }}{% endblock %}
+
+{% macro err(name) %}{% if errors.get(name) %}<div class="invalid-feedback d-block">{{ errors[name] }}</div>{% endif %}{% endmacro %}
+{% macro inv(name) %}{{ 'is-invalid' if errors.get(name) }}{% endmacro %}
+{% macro select(name, label, options, help='') %}
+  <label class="form-label" for="{{ name }}">{{ label }} <span class="req">*</span></label>
+  <select class="form-select {{ inv(name) }}" id="{{ name }}" name="{{ name }}" required>
+    <option value="" disabled {{ 'selected' if not form.get(name) }}>Select…</option>
+    {% for opt in options %}
+      {% if opt is string %}{% set val, text = opt, opt %}{% else %}{% set val, text = opt[0], opt[1] %}{% endif %}
+      <option value="{{ val }}" {{ 'selected' if form.get(name)|string == val }}>{{ text }}</option>
+    {% endfor %}
+  </select>
+  {% if help %}<div class="form-text">{{ help }}</div>{% endif %}
+  <div class="invalid-feedback">Please select an option.</div>{{ err(name) }}
+{% endmacro %}
+
+{% block content %}
+<form method="post" id="projectForm" class="needs-validation" novalidate
+      data-preview-url="{{ url_for('api_preview') }}" data-csrf="{{ csrf_token() }}">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <div class="row g-4">
+    <div class="col-xl-8">
+
+      <div class="card form-section">
+        <div class="section-head"><span class="step">1</span><div><h6>Project details</h6><p>What are you building?</p></div></div>
+        <div class="row g-3">
+          <div class="col-md-8">
+            <label class="form-label" for="name">Project name <span class="req">*</span></label>
+            <input class="form-control {{ inv('name') }}" id="name" name="name" value="{{ form.get('name', '') }}" required minlength="2" maxlength="100" placeholder="e.g. Customer Support Portal">
+            <div class="invalid-feedback">Project name must be 2-100 characters.</div>{{ err('name') }}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="kloc">Project size (KLOC) <span class="req">*</span></label>
+            <div class="input-group">
+              <input class="form-control {{ inv('kloc') }}" id="kloc" name="kloc" type="number" step="0.1" min="0.1" max="5000" value="{{ form.get('kloc', '') }}" required placeholder="e.g. 25">
+              <span class="input-group-text">KLOC</span>
+              <div class="invalid-feedback">Enter a size between 0.1 and 5000.</div>
+            </div>{{ err('kloc') }}
+            <div class="form-text">Thousands of lines of code.</div>
+          </div>
+          <div class="col-md-6">{{ select('project_type', 'Project type', project_types) }}</div>
+          <div class="col-md-6">{{ select('complexity', 'Project complexity', complexities) }}</div>
+          <div class="col-12">
+            <label class="form-label" for="description">Description <span class="text-muted small">(optional)</span></label>
+            <textarea class="form-control" id="description" name="description" rows="2" maxlength="500" placeholder="Short summary of the scope">{{ form.get('description', '') }}</textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="card form-section">
+        <div class="section-head"><span class="step">2</span><div><h6>Team & technology</h6><p>Who is building it, and with what?</p></div></div>
+        <div class="row g-3">
+          <div class="col-md-4">{{ select('team_experience', 'Team experience', experiences) }}</div>
+          <div class="col-md-4">
+            <label class="form-label" for="developer_count">Developer count <span class="req">*</span></label>
+            <input class="form-control {{ inv('developer_count') }}" id="developer_count" name="developer_count" type="number" min="1" max="500" step="1" value="{{ form.get('developer_count', '') }}" required placeholder="e.g. 5">
+            <div class="invalid-feedback">Enter a whole number from 1 to 500.</div>{{ err('developer_count') }}
+          </div>
+          <div class="col-md-4">{{ select('tech_stack', 'Technology stack', tech_stacks) }}</div>
+        </div>
+      </div>
+
+      <div class="card form-section">
+        <div class="section-head"><span class="step">3</span><div><h6>Cost settings</h6><p>Rates and extra expenses ({{ currency_code }})</p></div></div>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label" for="hourly_rate">Hourly developer rate <span class="req">*</span></label>
+            <div class="input-group">
+              <span class="input-group-text">{{ currency_symbol }}</span>
+              <input class="form-control {{ inv('hourly_rate') }}" id="hourly_rate" name="hourly_rate" type="number" min="1" step="0.01" value="{{ form.get('hourly_rate', '') }}" required placeholder="e.g. 800">
+              <div class="invalid-feedback">Enter a rate greater than 0.</div>
+            </div>{{ err('hourly_rate') }}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="hours_per_month">Working hours / month</label>
+            <input class="form-control {{ inv('hours_per_month') }}" id="hours_per_month" name="hours_per_month" type="number" min="40" max="250" step="1" value="{{ form.get('hours_per_month', 160) }}">
+            <div class="form-text">Monthly cost = rate × hours.</div>{{ err('hours_per_month') }}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="additional_expenses">Additional expenses</label>
+            <div class="input-group">
+              <span class="input-group-text">{{ currency_symbol }}</span>
+              <input class="form-control {{ inv('additional_expenses') }}" id="additional_expenses" name="additional_expenses" type="number" min="0" step="0.01" value="{{ form.get('additional_expenses', 0) }}">
+            </div>
+            <div class="form-text">Licences, hosting, hardware…</div>{{ err('additional_expenses') }}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="contingency_percent">Contingency reserve</label>
+            <div class="input-group">
+              <input class="form-control {{ inv('contingency_percent') }}" id="contingency_percent" name="contingency_percent" type="number" min="0" max="100" step="0.5" value="{{ form.get('contingency_percent', 10) }}">
+              <span class="input-group-text">%</span>
+            </div>{{ err('contingency_percent') }}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="start_date">Development start date</label>
+            <input class="form-control {{ inv('start_date') }}" id="start_date" name="start_date" type="date" value="{{ form.get('start_date', '') }}">
+            {{ err('start_date') }}
+          </div>
+        </div>
+      </div>
+
+      <div class="card form-section">
+        <div class="section-head"><span class="step">4</span><div><h6>Estimation settings</h6><p>How the final figure is calculated</p></div></div>
+        <div class="row g-3">
+          <div class="col-md-6">{{ select('cocomo_mode', 'COCOMO mode', cocomo_modes, 'Auto picks the mode from size, complexity, type and experience.') }}</div>
+          <div class="col-md-6">{{ select('estimation_basis', 'Final estimate based on', bases) }}</div>
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2 justify-content-end mb-4">
+        {% if editing %}
+          <a href="{{ url_for('results', project_id=project.id) }}" class="btn btn-light px-4">Cancel</a>
+        {% else %}
+          <button type="button" class="btn btn-light px-4" id="fillSample"><i class="bi bi-magic me-1"></i>Fill sample data</button>
+          <button type="reset" class="btn btn-light px-4">Reset</button>
+        {% endif %}
+        <button type="submit" class="btn btn-gradient px-5" id="submitBtn">
+          <span class="spinner-border spinner-border-sm me-2 d-none" role="status"></span>
+          <i class="bi bi-calculator me-1"></i>{{ 'Update & re-estimate' if editing else 'Calculate estimation' }}
+        </button>
+      </div>
+    </div>
+
+    <div class="col-xl-4">
+      <div class="card preview-card sticky-xl-top">
+        <div class="card-head"><h6><i class="bi bi-lightning-charge me-1"></i>Live preview</h6><span class="badge badge-soft-success" id="previewStatus">Waiting</span></div>
+        <div id="previewBody" class="preview-empty">
+          <i class="bi bi-sliders"></i>
+          <p>Fill in the required fields to see a live estimate.</p>
+        </div>
+        <div id="previewResult" class="d-none">
+          <div class="preview-big"><span id="pvFinal">-</span> <small>person-months</small></div>
+          <ul class="preview-list">
+            <li><span>COCOMO (<span id="pvMode"></span>)</span><b id="pvCocomo">-</b></li>
+            <li><span>ML prediction</span><b id="pvMl">-</b></li>
+            <li><span>Planned duration</span><b id="pvMonths">-</b></li>
+            <li><span>Recommended team</span><b id="pvTeam">-</b></li>
+            <li><span>Total cost</span><b id="pvCost">-</b></li>
+            <li><span>Risk level</span><b id="pvRisk">-</b></li>
+          </ul>
+          <div class="small text-muted">Preview only — submit to save the full results.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block body_class %}public-body{% endblock %}
+{% block layout %}
+<nav class="navbar navbar-expand-lg public-nav">
+  <div class="container">
+    <a class="brand" href="{{ url_for('index') }}">
+      <span class="brand-icon"><i class="bi bi-cpu"></i></span>
+      <span>Estimation<br><small>AI Assistant</small></span>
+    </a>
+    <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#pubNav" aria-label="Menu">
+      <i class="bi bi-list fs-2"></i>
+    </button>
+    <div class="collapse navbar-collapse" id="pubNav">
+      <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('index') }}#features">Features</a></li>
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('index') }}#how">How it works</a></li>
+        {% if g.user %}
+          <li class="nav-item"><a class="btn btn-gradient px-4" href="{{ url_for('dashboard') }}">Open dashboard</a></li>
+        {% else %}
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('login') }}">Log in</a></li>
+          <li class="nav-item"><a class="btn btn-gradient px-4" href="{{ url_for('register') }}">Get started</a></li>
+        {% endif %}
+      </ul>
+    </div>
+  </div>
+</nav>
+<div class="container">{% include "_flash.html" %}</div>
+{% block public_content %}{% endblock %}
+<footer class="public-footer">
+  <div class="container small text-muted">AI Project Estimation Assistant &middot; COCOMO + Machine Learning &middot; {{ current_year }}</div>
+</footer>
+{% endblock %}

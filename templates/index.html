@@ -1,0 +1,102 @@
+{% extends "public.html" %}
+{% block title %}AI Project Estimation Assistant{% endblock %}
+{% block public_content %}
+<section class="hero">
+  <div class="container">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6">
+        <span class="pill"><i class="bi bi-stars"></i> COCOMO + Machine Learning</span>
+        <h1 class="hero-title">Estimate software projects <span class="text-gradient">with confidence</span></h1>
+        <p class="hero-lead">Predict development effort, timeline, cost, team size and risks in under a minute.
+          Compare the classic COCOMO model with a regression model and export a professional report.</p>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{{ url_for('dashboard') if g.user else url_for('register') }}" class="btn btn-gradient btn-lg px-4">
+            Start estimating <i class="bi bi-arrow-right ms-1"></i></a>
+          {% if not g.user %}
+          <a href="{{ url_for('login') }}" class="btn btn-outline-purple btn-lg px-4">Try the demo</a>
+          {% endif %}
+        </div>
+        {% if not g.user %}<div class="small text-muted mt-3">Demo login: <code>demo</code> / <code>demo123</code></div>{% endif %}
+      </div>
+      <div class="col-lg-6">
+        <div class="hero-card">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="fw-bold">Sample estimate</div>
+            <span class="badge badge-soft-success"><i class="bi bi-check-circle me-1"></i>Low risk</span>
+          </div>
+          <div class="row g-3">
+            <div class="col-6"><div class="mini-stat"><div class="label">Effort</div><div class="value">58.6 <small>PM</small></div></div></div>
+            <div class="col-6"><div class="mini-stat"><div class="label">Duration</div><div class="value">11.2 <small>mo</small></div></div></div>
+            <div class="col-6"><div class="mini-stat"><div class="label">Team</div><div class="value">6 <small>devs</small></div></div></div>
+            <div class="col-6"><div class="mini-stat"><div class="label">Mode</div><div class="value fs-6">Organic</div></div></div>
+          </div>
+          <div class="mt-3">
+            <div class="d-flex justify-content-between small mb-1"><span>COCOMO</span><span>62.4 PM</span></div>
+            <div class="progress mb-2" style="height:8px"><div class="progress-bar bg-purple" style="width:78%"></div></div>
+            <div class="d-flex justify-content-between small mb-1"><span>ML prediction</span><span>54.8 PM</span></div>
+            <div class="progress" style="height:8px"><div class="progress-bar bg-purple-light" style="width:68%"></div></div>
+          </div>
+          <div class="small text-muted mt-2">Illustrative example only.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="py-5" id="features">
+  <div class="container">
+    <div class="text-center mb-5">
+      <h2 class="section-title">Everything you need to plan a project</h2>
+      <p class="text-muted">Eight modules connected end to end: input, estimation, storage and reporting.</p>
+    </div>
+    <div class="row g-4">
+      {% for icon, title, text in [
+        ('calculator', 'COCOMO estimation', 'Basic and intermediate COCOMO with organic, semi-detached and embedded modes.'),
+        ('cpu', 'ML prediction', 'Linear regression trained with scikit-learn, with honest test-set metrics.'),
+        ('currency-exchange', 'Cost estimation', 'Effort × monthly cost, plus expenses and contingency you control.'),
+        ('calendar3', 'Timeline & milestones', 'Start and end dates with five phase milestones.'),
+        ('people', 'Resource planning', 'Developers, PM, QA, designers, DevOps and technical resources.'),
+        ('shield-exclamation', 'Risk assessment', 'Scored risks with severity and mitigation advice.'),
+        ('clock-history', 'History & comparison', 'Saved projects, edit, delete and compare with similar ones.'),
+        ('file-earmark-arrow-down', 'PDF & Excel export', 'Download a professional report in one click.')
+      ] %}
+      <div class="col-sm-6 col-lg-3">
+        <div class="card feature-card h-100">
+          <div class="icon-circle"><i class="bi bi-{{ icon }}"></i></div>
+          <h6 class="fw-bold mt-3">{{ title }}</h6>
+          <p class="small text-muted mb-0">{{ text }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="py-5 bg-white" id="how">
+  <div class="container">
+    <div class="row g-4 align-items-center">
+      <div class="col-lg-5">
+        <h2 class="section-title">How it works</h2>
+        <ol class="how-list">
+          <li><b>Enter project details</b> — size in KLOC, complexity, type, team and rates.</li>
+          <li><b>Run both models</b> — COCOMO equations and the trained regression model.</li>
+          <li><b>Review the results</b> — effort, cost, timeline, team and risks with charts.</li>
+          <li><b>Save & export</b> — everything is stored in SQLite and exportable to PDF / Excel.</li>
+        </ol>
+      </div>
+      <div class="col-lg-7">
+        <div class="card p-4">
+          <div class="formula"><span>Effort</span> = a × (KLOC)<sup>b</sup> × EAF</div>
+          <div class="formula"><span>Time</span> = c × (Effort)<sup>d</sup></div>
+          <div class="formula"><span>Cost</span> = Effort × Monthly cost</div>
+          <div class="small text-muted mt-2">
+            ML model: {{ metrics.algorithm }}.
+            Held-out R² {{ '%.2f'|format(metrics.ml.r2) }} on {{ metrics.n_test }} test projects
+            {% if metrics.is_synthetic %}<span class="badge badge-soft-warning">synthetic training data</span>{% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+{% set co, ml, cost, tl, res, risk = r.cocomo, r.ml, r.cost, r.timeline, r.resources, r.risk %}
+{% block title %}{{ p.name }} · Results{% endblock %}
+{% block page_title %}{{ p.name }}{% endblock %}
+{% block page_sub %}
+  {{ p.project_type }} · {{ p.kloc|num }} KLOC · {{ p.tech_stack }}
+  {% if p.is_sample %}<span class="badge badge-soft-warning ms-1">sample project</span>{% endif %}
+{% endblock %}
+{% block content %}
+<div class="action-bar card mb-4">
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <span class="badge badge-soft-success"><i class="bi bi-check2-circle me-1"></i>Estimation saved</span>
+    <span class="small text-muted">Last updated {{ p.updated_at|datefmt }} · Basis: <b>{{ dict(combined='Combined COCOMO + ML', cocomo='COCOMO only', ml='ML only')[r.basis] }}</b></span>
+    <div class="ms-auto d-flex flex-wrap gap-2">
+      <a class="btn btn-light-purple btn-sm" href="{{ url_for('edit_project', project_id=p.id) }}"><i class="bi bi-pencil me-1"></i>Edit</a>
+      <a class="btn btn-light-purple btn-sm" href="{{ url_for('export_project', project_id=p.id, fmt='pdf') }}"><i class="bi bi-filetype-pdf me-1"></i>PDF</a>
+      <a class="btn btn-light-purple btn-sm" href="{{ url_for('export_project', project_id=p.id, fmt='excel') }}"><i class="bi bi-file-earmark-excel me-1"></i>Excel</a>
+      <button class="btn btn-outline-danger btn-sm" data-delete-url="{{ url_for('delete_project', project_id=p.id) }}" data-delete-name="{{ p.name }}" data-delete-next="{{ url_for('history') }}"><i class="bi bi-trash3 me-1"></i>Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- 1-4 KPI cards -->
+<div class="row g-3 g-xl-4 mb-4">
+  <div class="col-sm-6 col-xl-3"><div class="card stat-card kpi-primary h-100">
+    <div class="stat-label">Estimated project effort</div>
+    <div class="stat-value">{{ r.final_effort|num }} <small>PM</small></div>
+    <div class="stat-sub">{% if ml.low is not none and r.basis == 'ml' %}90% interval {{ ml.low|num }}–{{ ml.high|num }} PM{% else %}person-months{% endif %}</div>
+  </div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card stat-card h-100">
+    <div class="d-flex justify-content-between"><div>
+      <div class="stat-label">Estimated duration</div>
+      <div class="stat-value">{{ tl.planned_months|num }} <small>months</small></div>
+      <div class="stat-sub">{{ tl.start_date|datefmt }} → {{ tl.end_date|datefmt }}</div>
+    </div><div class="stat-icon tone-blue"><i class="bi bi-calendar-range"></i></div></div>
+  </div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card stat-card h-100">
+    <div class="d-flex justify-content-between"><div>
+      <div class="stat-label">Total project cost</div>
+      <div class="stat-value">{{ cost.total_cost|money }}</div>
+      <div class="stat-sub">incl. {{ cost.contingency_percent|num(0) }}% contingency</div>
+    </div><div class="stat-icon tone-green"><i class="bi bi-cash-stack"></i></div></div>
+  </div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card stat-card h-100">
+    <div class="d-flex justify-content-between"><div>
+      <div class="stat-label">Recommended team size</div>
+      <div class="stat-value">{{ tl.recommended_team }} <small>developers</small></div>
+      <div class="stat-sub">you entered {{ p.developer_count }}</div>
+    </div><div class="stat-icon tone-orange"><i class="bi bi-people"></i></div></div>
+  </div></div>
+</div>
+
+<!-- 5-6 COCOMO vs ML -->
+<div class="row g-3 g-xl-4 mb-4">
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-head"><h6><i class="bi bi-calculator me-1"></i>COCOMO estimation</h6><span class="badge badge-soft-purple">{{ co.mode_label }}{{ ' · auto' if co.mode_was_auto }}</span></div>
+      <p class="small text-muted">{{ co.mode_description }}</p>
+      <table class="table table-kv mb-2">
+        <tr><td>Basic effort (a·KLOC<sup>b</sup>)</td><td>{{ co.basic_effort|num }} PM</td></tr>
+        <tr><td>EAF (CPLX {{ co.cost_drivers.CPLX }} × AEXP {{ co.cost_drivers.AEXP }})</td><td>{{ '%.3f'|format(co.eaf) }}</td></tr>
+        <tr class="fw-semibold"><td>Intermediate effort</td><td>{{ co.effort|num }} PM</td></tr>
+        <tr><td>Development time (c·E<sup>d</sup>)</td><td>{{ co.duration|num }} months</td></tr>
+        <tr><td>Average staffing</td><td>{{ co.average_staff|num }} → {{ co.recommended_team }} devs</td></tr>
+        <tr><td>Productivity</td><td>{{ co.productivity_loc_per_pm|num(0) }} LOC/PM</td></tr>
+      </table>
+      <div class="formula-sm">a={{ co.coefficients.a_intermediate }}, b={{ co.coefficients.b }}, c={{ co.coefficients.c }}, d={{ co.coefficients.d }}</div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-head"><h6><i class="bi bi-cpu me-1"></i>Machine learning prediction</h6><span class="badge badge-soft-purple">Linear Regression</span></div>
+      <div class="ml-big">{{ ml.effort|num }} <small>PM</small></div>
+      {% if ml.low is not none %}
+        <div class="small mb-2">90% prediction interval: <b>{{ ml.low|num }} – {{ ml.high|num }} PM</b></div>
+      {% else %}
+        <div class="alert alert-warning small py-2">Inputs are outside the training data range, so no prediction interval is shown — this ML value is an extrapolation.</div>
+      {% endif %}
+      <div class="small mb-3">Difference from COCOMO: <b class="{{ 'text-success' if r.difference_percent|abs < 20 else 'text-warning' }}">{{ '%+.1f'|format(r.difference_percent) }}%</b></div>
+      <table class="table table-kv mb-2">
+        <tr><td>Test R²</td><td>{{ '%.3f'|format(metrics.ml.r2) }}</td></tr>
+        <tr><td>MAE</td><td>{{ metrics.ml.mae|num }} PM</td></tr>
+        <tr><td>MMRE</td><td>{{ '%.1f'|format(metrics.ml.mmre*100) }}%</td></tr>
+        <tr><td>PRED(25)</td><td>{{ '%.0f'|format(metrics.ml.pred25*100) }}%</td></tr>
+      </table>
+      {% if ml.is_synthetic %}<div class="small text-muted"><i class="bi bi-info-circle"></i> Metrics are from a held-out test set of <b>synthetic</b> data.</div>{% endif %}
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-head"><h6>Effort comparison</h6><span class="small text-muted">person-months</span></div>
+      <div class="chart-box"><canvas id="effortCompareChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Cost -->
+<div class="row g-3 g-xl-4 mb-4">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-head"><h6><i class="bi bi-cash-coin me-1"></i>Cost estimation</h6></div>
+      <div class="formula-sm mb-3">Total cost = {{ r.final_effort|num }} PM × {{ cost.monthly_cost_per_developer|money }}/month + expenses + contingency</div>
+      <table class="table table-modern mb-3">
+        <tbody>
+          <tr><td>Monthly cost per developer ({{ p.hourly_rate|money }}/h × {{ p.hours_per_month|num(0) }} h)</td><td class="text-end">{{ cost.monthly_cost_per_developer|money }}</td></tr>
+          <tr><td>Labour cost</td><td class="text-end">{{ cost.labor_cost|money }}</td></tr>
+          <tr><td>Additional expenses</td><td class="text-end">{{ cost.additional_expenses|money }}</td></tr>
+          <tr><td>Contingency ({{ cost.contingency_percent|num(0) }}%)</td><td class="text-end">{{ cost.contingency|money }}</td></tr>
+          <tr class="total-row"><td>Total project cost</td><td class="text-end">{{ cost.total_cost|money }}</td></tr>
+        </tbody>
+      </table>
+      <div class="row g-2 small">
+        <div class="col-sm-6"><div class="mini-stat"><div class="label">If COCOMO effort</div><div class="value fs-6">{{ r.cost_by_method.cocomo|money }}</div></div></div>
+        <div class="col-sm-6"><div class="mini-stat"><div class="label">If ML effort</div><div class="value fs-6">{{ r.cost_by_method.ml|money }}</div>
+          {% if r.cost_by_method.ml_low is defined %}<div class="text-muted">90%: {{ r.cost_by_method.ml_low|money }} – {{ r.cost_by_method.ml_high|money }}</div>{% endif %}</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-head"><h6>Cost breakdown</h6></div>
+      <div class="chart-box chart-box-sm"><canvas id="costChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Timeline -->
+<div class="card mb-4">
+  <div class="card-head"><h6><i class="bi bi-calendar3 me-1"></i>Timeline prediction</h6><span class="small text-muted">{{ tl.start_date|datefmt }} → {{ tl.end_date|datefmt }}</span></div>
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="mini-stat"><div class="label">COCOMO nominal</div><div class="value fs-6">{{ tl.nominal_months|num }} mo</div></div></div>
+    <div class="col-6 col-md-3"><div class="mini-stat"><div class="label">With {{ p.developer_count }} devs</div><div class="value fs-6">{{ tl.with_team_months|num }} mo</div></div></div>
+    <div class="col-6 col-md-3"><div class="mini-stat"><div class="label">Shortest feasible</div><div class="value fs-6">{{ tl.minimum_months|num }} mo</div></div></div>
+    <div class="col-6 col-md-3"><div class="mini-stat"><div class="label">Planned</div><div class="value fs-6">{{ tl.planned_months|num }} mo</div></div></div>
+  </div>
+  <div class="alert alert-purple small"><i class="bi bi-lightbulb me-1"></i><b>Suggested schedule:</b> {{ tl.suggestion }}
+    {% if tl.schedule_limited %} Your team is larger than needed; the schedule cannot be compressed below {{ tl.minimum_months|num }} months (75% of nominal).{% endif %}</div>
+  <div class="chart-box chart-box-gantt"><canvas id="ganttChart"></canvas></div>
+  <div class="table-responsive mt-3">
+    <table class="table table-modern align-middle mb-0">
+      <thead><tr><th>Milestone</th><th>Start</th><th>End</th><th class="text-end">Effort</th><th>Deliverable</th></tr></thead>
+      <tbody>{% for m in tl.milestones %}
+        <tr><td class="fw-semibold"><span class="dot"></span>{{ m.phase }}</td><td>{{ m.start|datefmt }}</td><td>{{ m.end|datefmt }}</td><td class="text-end">{{ m.effort|num }} PM</td><td class="small">{{ m.deliverable }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Resources + Risk -->
+<div class="row g-3 g-xl-4 mb-4">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-head"><h6><i class="bi bi-people me-1"></i>Resource planning</h6><span class="badge badge-soft-purple">{{ res.total_headcount }} people</span></div>
+      <div class="row g-2 mb-3">
+        <div class="col-4"><div class="mini-stat text-center"><div class="label">Developers</div><div class="value fs-5">{{ res.developers }}</div></div></div>
+        <div class="col-4"><div class="mini-stat text-center"><div class="label">Testers</div><div class="value fs-5">{{ res.testers }}</div></div></div>
+        <div class="col-4"><div class="mini-stat text-center"><div class="label">Project mgr</div><div class="value small fw-semibold">{{ res.project_manager }}</div></div></div>
+      </div>
+      <table class="table table-modern mb-3">
+        <thead><tr><th>Role</th><th class="text-center">Count</th><th>Allocation</th></tr></thead>
+        <tbody>{% for x in res.roles %}<tr><td>{{ x.role }}</td><td class="text-center">{{ x.count }}</td><td><span class="badge badge-soft-success">{{ x.allocation }}</span></td></tr>{% endfor %}</tbody>
+      </table>
+      <div class="fw-semibold small mb-2">Required technical resources</div>
+      <ul class="check-list">{% for t in res.technical_resources %}<li>{{ t }}</li>{% endfor %}</ul>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-head"><h6><i class="bi bi-shield-exclamation me-1"></i>Risk assessment</h6><span class="badge risk-{{ risk.level|lower }}">{{ risk.level }} risk</span></div>
+      <div class="d-flex align-items-center gap-3 mb-3">
+        <div class="risk-score risk-ring-{{ risk.level|lower }}">{{ risk.score }}<small>/100</small></div>
+        <div class="flex-grow-1">
+          <div class="progress risk-progress"><div class="progress-bar risk-bar-{{ risk.level|lower }}" style="width: {{ risk.score }}%"></div></div>
+          <div class="d-flex justify-content-between small text-muted mt-1"><span>Low</span><span>Medium (25)</span><span>High (50+)</span></div>
+        </div>
+      </div>
+      {% for x in risk['items'] %}
+      <div class="risk-item">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <div><span class="badge risk-{{ x.severity|lower }} me-1">{{ x.severity }}</span><b class="small">{{ x.category }}</b></div>
+        </div>
+        <div class="small mt-1">{{ x.description }}</div>
+        <div class="small text-muted"><i class="bi bi-arrow-return-right"></i> {{ x.mitigation }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- Historical comparison -->
+<div class="card mb-4">
+  <div class="card-head"><h6><i class="bi bi-bar-chart-line me-1"></i>Historical project comparison</h6><span class="small text-muted">Same type or similar size (0.5×–2× KLOC)</span></div>
+  {% if similar %}
+  <div class="table-responsive">
+    <table class="table table-modern align-middle mb-0">
+      <thead><tr><th>Project</th><th>Type</th><th class="text-end">KLOC</th><th class="text-end">Effort</th><th class="text-end">PM / KLOC</th><th class="text-end">Months</th><th class="text-end">Cost</th><th>Risk</th></tr></thead>
+      <tbody>
+        <tr class="current-row"><td class="fw-semibold">{{ p.name }} <span class="badge badge-soft-purple">this project</span></td><td>{{ p.project_type }}</td><td class="text-end">{{ p.kloc|num }}</td><td class="text-end">{{ r.final_effort|num }}</td><td class="text-end">{{ (r.final_effort / p.kloc)|num(2) }}</td><td class="text-end">{{ tl.planned_months|num }}</td><td class="text-end">{{ cost.total_cost|money }}</td><td><span class="badge risk-{{ risk.level|lower }}">{{ risk.level }}</span></td></tr>
+        {% for s in similar %}
+        <tr><td><a href="{{ url_for('results', project_id=s.id) }}">{{ s.name }}</a></td><td>{{ s.project_type }}</td><td class="text-end">{{ s.kloc|num }}</td><td class="text-end">{{ s.final_effort|num }}</td><td class="text-end">{{ (s.final_effort / s.kloc)|num(2) }}</td><td class="text-end">{{ s.planned_months|num }}</td><td class="text-end">{{ s.total_cost|money }}</td><td><span class="badge risk-{{ s.risk_level|lower }}">{{ s.risk_level }}</span></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-muted small mb-0">No comparable projects yet. As you save more estimations, similar ones will appear here.</p>
+  {% endif %}
+</div>
+
+{% if log %}
+<div class="card mb-2">
+  <div class="card-head"><h6><i class="bi bi-journal-text me-1"></i>Estimation history</h6></div>
+  <ul class="timeline-log">{% for h in log %}<li><b>{{ h.action }}</b> · {{ h.created_at.replace('T', ' ') }}<div class="small text-muted">{{ h.summary }}</div></li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script id="resultData" type="application/json">{{ {
+  'effort': {'labels': ['Basic COCOMO', 'Intermediate COCOMO', 'ML prediction', 'Final estimate'],
+             'values': [co.basic_effort, co.effort, ml.effort, r.final_effort],
+             'ml_low': ml.low, 'ml_high': ml.high},
+  'cost': {'labels': ['Labour', 'Additional expenses', 'Contingency'],
+           'values': [cost.labor_cost, cost.additional_expenses, cost.contingency], 'symbol': currency_symbol},
+  'milestones': tl.milestones, 'start': tl.start_date
+}|tojson }}</script>
+<script>document.addEventListener('DOMContentLoaded', () => App.renderResultCharts('resultData'));</script>
+{% endblock %}
